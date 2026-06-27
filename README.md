@@ -1,117 +1,170 @@
 # Preorder Manager
 
-A small full-stack feature: a preorder list (filter, sort, pagination — all handled
-server-side) and a create/update form, built with Next.js App Router, Prisma, and SQLite.
+A preorder list (filter, sort, pagination — all server-side) and a create/update form,
+built with Next.js App Router + Prisma.
+
+This repo uses two branches with two different databases:
+
+| Branch       | Database            | Driver adapter           |
+| ------------ | ------------------- | ------------------------ |
+| `main`       | SQLite (local file) | `@prisma/adapter-libsql` |
+| `production` | PostgreSQL          | `@prisma/adapter-pg`     |
+
+Everything else — API routes, pages, components, validation — is identical between the
+two branches. Only `prisma/schema.prisma`, `src/lib/prisma.ts`, `prisma/seed.ts`,
+`package.json` (driver deps), and `.env` differ.
 
 ## Tech stack
 
-- **Next.js 16** (App Router, TypeScript)
-- **Tailwind CSS v4**
-- **Prisma 7** with the **SQLite** driver adapter (`@prisma/adapter-libsql`)
-- **shadcn/ui**-style components (Radix UI primitives + Tailwind, added by hand)
-- **Zod** for request validation
-- **Bun** as package manager / runtime
-- A small custom `fetcher` (`src/lib/fetcher.ts`) wrapping `fetch` for client calls
-- REST API under `/api/v1/preorders` (Next.js Route Handlers)
+- Next.js 16 (App Router, TypeScript)
+- Tailwind CSS v4
+- Prisma 7 (driver adapters — SQLite locally, PostgreSQL in production)
+- shadcn/ui-style components (Radix UI + Tailwind)
+- Zod for request validation
+- Bun as package manager / runtime
+- REST API under `/api/v1/preorders`
 
-## Project structure
+---
 
-```
-prisma/
-  schema.prisma        # Preorder model (SQLite)
-  seed.ts               # sample data, matches the assessment screenshots
-src/
-  app/
-    preorders/          # list, /new, /[id]/edit pages
-    api/v1/preorders/    # REST API (GET/POST list, GET/PATCH/DELETE by id)
-  components/
-    ui/                  # shadcn-style primitives (button, input, select, switch, table, ...)
-    preorders/            # feature components (table, form, filters, sort menu, pagination, ...)
-  lib/
-    prisma.ts             # PrismaClient singleton (libsql adapter)
-    preorders.ts           # server-side data access used by the pages
-    fetcher.ts              # typed fetch wrapper used by client components
-    validations.ts           # zod schemas shared by all API routes
-  types/preorder.ts          # shared types/constants
-```
+## 1. Local development (`main` branch)
 
-## Setup
+Requires [Bun](https://bun.sh) installed.
 
-Requires [Bun](https://bun.sh) installed locally.
+\`\`\`bash
+git clone <repo-url>
+cd preorder-manager
+git checkout main
 
-```bash
 # 1. Install dependencies
+
 bun install
 
-# 2. Copy the env file (SQLite path is already fine as-is)
+# 2. Set up your env file
+
 cp .env.example .env
 
+# .env should contain:
+
+# DATABASE_URL="file:./prisma/dev.db"
+
 # 3. Generate the Prisma client
+
 bunx prisma generate
 
 # 4. Create the SQLite database + table
+
 bunx prisma db push
 
-# 5. Seed sample data (8 preorders, matching the assessment screenshots)
+# 5. Seed sample data
+
 bun run db:seed
 
-# 6. Run the app
+# 6. Run the dev server
+
 bun run dev
-```
+\`\`\`
 
-Then open http://localhost:3000 — it redirects to `/preorders`.
+Open http://localhost:3000 (redirects to `/preorders`).
 
-> **Note on this build:** this project was put together in a sandboxed environment whose
-> network egress only allows a handful of domains (npm registry, GitHub, etc.). Prisma's
-> CLI needs to download a `schema-engine` binary from `binaries.prisma.sh` for `generate`,
-> `db push`, and `migrate`, and that domain wasn't reachable, so those three commands
-> couldn't be run/verified inside that sandbox. They're written correctly per Prisma 7's
-> documented API and will work normally with regular internet access — just run steps 3–5
-> above on your machine.
+### Local dev scripts
 
-### Re-seeding
+| Script                | What it does                                          |
+| --------------------- | ----------------------------------------------------- |
+| `bun run dev`         | Start the dev server                                  |
+| `bun run lint`        | ESLint                                                |
+| `bun run db:generate` | `prisma generate`                                     |
+| `bun run db:push`     | `prisma db push` (sync schema → SQLite, no migration) |
+| `bun run db:seed`     | Reset + seed sample preorders                         |
+| `bun run db:studio`   | Open Prisma Studio (browse the SQLite data visually)  |
 
-`bun run db:seed` always clears the table first, so it's safe to re-run any time you want
-to reset back to the sample data.
+Use `db:push` on `main` — it's faster for local iteration and you don't need a real
+migration history for a throwaway local SQLite file.
 
-### Useful scripts
+---
 
-| Script               | What it does                                     |
-| --------------------- | ------------------------------------------------- |
-| `bun run dev`         | Start the dev server                              |
-| `bun run build`       | Production build                                  |
-| `bun run start`       | Run the production build                           |
-| `bun run db:generate` | `prisma generate`                                   |
-| `bun run db:push`     | `prisma db push` (create/sync the SQLite schema)     |
-| `bun run db:migrate`  | `prisma migrate dev` (if you prefer migrations)       |
-| `bun run db:seed`     | Reset + seed sample preorders                          |
-| `bun run db:studio`   | Open Prisma Studio                                      |
-| `bun run lint`        | ESLint                                                   |
+## 2. Production setup (`production` branch)
+
+The `production` branch points at PostgreSQL instead of SQLite, and uses proper Prisma
+migrations instead of `db push` (migrations are what you want in production — they're
+versioned, repeatable, and reviewable, unlike `db push` which just force-syncs schema).
+
+\`\`\`bash
+git clone <repo-url>
+cd preorder-manager
+git checkout production
+
+# 1. Install dependencies
+
+bun install
+
+# 2. Set the production DATABASE_URL
+
+cp .env.example .env
+
+# .env should contain a real Postgres connection string, e.g.:
+
+# DATABASE_URL="postgresql://user:password@host:5432/preorder_manager?schema=public"
+
+# 3. Generate the Prisma client
+
+bunx prisma generate
+
+# 4. Apply migrations (does NOT prompt, does NOT reset data — safe for prod)
+
+bunx prisma migrate deploy
+
+# 5. Build and start
+
+bun run build
+bun run start
+\`\`\`
+
+The app is now running on port 3000 (or whatever `$PORT` your host sets).
+
+> Do **not** run `bun run db:seed` against production — it deletes all rows first. It's
+> meant for local sample data only.
+
+> Do **not** run `prisma migrate dev` or `prisma db push` against production — `migrate dev`
+> can prompt for destructive resets, and `db push` has no migration history at all. Always
+> use `prisma migrate deploy` for production.
+
+### Creating a new migration
+
+1. Make your schema change in `prisma/schema.prisma`.
+2. Run `bunx prisma migrate dev --name <change-description>` against a local Postgres
+   instance (e.g. `docker run -p 5432:5432 -e POSTGRES_PASSWORD=postgres postgres:16`)
+   to generate the SQL migration file under `prisma/migrations/`.
+3. Commit the generated migration folder.
+4. On deploy, run `prisma migrate deploy` to apply it.
+
+### Environment variables (production)
+
+| Variable       | Example                                                               |
+| -------------- | --------------------------------------------------------------------- |
+| `DATABASE_URL` | `postgresql://user:password@host:5432/preorder_manager?schema=public` |
+
+If your Postgres provider uses a self-signed/managed cert and you hit an SSL handshake
+error (`P1010`), set it explicitly in `src/lib/prisma.ts`:
+
+\`\`\`ts
+const adapter = new PrismaPg({
+connectionString: process.env.DATABASE_URL,
+ssl: { rejectUnauthorized: false },
+});
+\`\`\`
+
+---
 
 ## API
 
-All endpoints live under `/api/v1/preorders`.
+All endpoints live under `/api/v1/preorders` (identical on both branches):
 
 - `GET /api/v1/preorders?filter=all|active|inactive&sortBy=name|createdAt|startsAt|endsAt&order=asc|desc&page=1&pageSize=8`
-  — filtering, sorting, and pagination are all applied in the Prisma query, not in the client.
-- `POST /api/v1/preorders` — create a preorder.
-- `GET /api/v1/preorders/:id` — fetch one.
-- `PATCH /api/v1/preorders/:id` — partial update (used for the status switch and the edit form).
-- `DELETE /api/v1/preorders/:id` — delete.
+- `POST /api/v1/preorders`
+- `GET /api/v1/preorders/:id`
+- `PATCH /api/v1/preorders/:id`
+- `DELETE /api/v1/preorders/:id`
 
-The list page itself (`/preorders`) is a Server Component that reads the URL's search
-params and queries Prisma directly (so a page refresh/shared link reproduces the exact
-same filtered/sorted/paginated view); the REST API above is what client-side mutations
-(status toggle, delete, create/update form) call, and is also there as a standalone API
-surface per the assessment's requirements.
-
-## Notes / assumptions
-
-- `preorderWhen` is stored as a plain `String` column (not a native enum), since SQLite
-  has no enum type — the allowed values (`regardless-of-stock`, `in-stock`,
-  `out-of-stock`) are enforced in the Zod schema instead.
-- The status switch and delete button update the database immediately (optimistic UI +
-  toast feedback on success/failure), then `router.refresh()`s the server-rendered list.
-- Selection checkboxes are client-side UI state only, per the requirements (no bulk
-  actions needed).
-- A loading spinner appears on "Save changes" while the create/update request is in flight.
+The list page itself reads the DB directly via a Server Component (no HTTP round trip);
+the API above is what the browser-side status switch, delete button, and create/update
+form call.
