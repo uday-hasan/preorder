@@ -25,7 +25,7 @@ export default async function PreordersPage({
     page: params.page ? Number(params.page) : undefined,
   });
   return (
-    <div className="mx-auto w-full max-w-6xl px-6 py-10">
+    <div className="mx-auto w-full max-w-6xl px-6 py-10 ">
       <div className="mb-6 flex items-center justify-between">
         <h1 className="text-2xl font-semibold tracking-tight">Preorders</h1>
         <Button asChild>
