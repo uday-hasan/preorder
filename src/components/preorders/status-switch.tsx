@@ -21,7 +21,7 @@ export function StatusSwitch({ preorder }: { preorder: Preorder }) {
         active: nextActive,
       });
       toast.success(
-        `"${preorder.name}" is now ${nextActive ? "active" : "inactive"}.`
+        `"${preorder.name}" is now ${nextActive ? "active" : "inactive"}.`,
       );
       router.refresh();
     } catch (error) {
