@@ -4,11 +4,9 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
 }
 
-// Allowed values: "regardless-of-stock" | "in-stock" | "out-of-stock"
-// (kept as String, not a native enum, since SQLite has no enum type)
 model Preorder {
   id           String    @id @default(cuid())
   name         String
